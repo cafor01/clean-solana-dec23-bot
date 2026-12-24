@@ -43,20 +43,23 @@ backtest** results only; the final 72h window was unknown at build time.
 
 | Metric | This bot | Buy-and-hold |
 |---|---:|---:|
-| Full dev net PnL | **-123.07 USDC** | -869.34 USDC |
-| Max drawdown | **1.70%** | 10.92% |
-| Trades | 30 | 7 |
+| Full dev net PnL | **-96.24 USDC** | -869.34 USDC |
+| Max drawdown | **1.44%** | 10.92% |
+| Trades | 27 | 7 |
 | Distinct symbols | 5 | 7 |
 
-- Official `grade-local` dev score: net PnL `-123068763` micro-USDC (-123.068763 USDC),
-  max drawdown `0.017027409`, 30 trades, compliant; 2x-fee replay -159.78 USDC.
+- Official `grade-local` dev score: net PnL `-96239495` micro-USDC (-96.239495 USDC),
+  max drawdown `0.014357305`, 27 trades, compliant; 2x-fee replay -128.95 USDC.
 - Rolling 72h windows (step 12, warmup from prior bars): **4/6 beat buy-and-hold**,
-  minimum **15 trades/window**, maximum rolling drawdown **1.54%**.
-- ±30% sensitivity (full dev): max weight 8.4% -> -89.46, 15.6% -> -122.61; target
-  exposure 31.5% -> -78.64, 58.5% -> -137.35. Every variant beats buy-and-hold.
+  minimum **15 trades/window**, maximum rolling drawdown **1.33%**.
+- ±30% sensitivity (full dev): max weight 8.4% -> -60.88, 15.6% -> -117.95; target
+  exposure 31.5% -> -76.04, 58.5% -> -97.89. Every variant beats buy-and-hold.
 - Revision: v1 scored -151.40 USDC (1.98% DD, 38 trades, 4/6 rolling wins); adding a
   0.20 minimum entry score and slightly heavier EMA-gap weight improved full-dev PnL
-  to -123.07 USDC and reduced drawdown to 1.70%.
+  to -123.07 USDC. A final bug-fix pass (main-position slot tracking, pacing budget
+  debits, deterministic symbol tie-breaks, breaker threshold derived from
+  `BREAKER_DRAWDOWN`) reached -96.24 USDC and 1.44% drawdown with no parameter
+  retuning.
 
 Detailed tables and methodology are in `../backtest.md` at the workspace root.
 

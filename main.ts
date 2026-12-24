@@ -39,6 +39,7 @@ const TRAILING_STOP = 0.07;
 const HARD_STOP = 0.06;
 const MOM6_EXIT = -0.025;
 const BREAKER_DRAWDOWN = 0.05;
+const BREAKER_DRAWDOWN_BPS = BigInt(Math.round(BREAKER_DRAWDOWN * 10_000));
 const BREAKER_PAUSE_BARS = 24;
 const FRESH_SCORE = 0.15;
 const FRESH_MOM6 = 0.01;
@@ -183,6 +184,13 @@ function entryEligible(s: SymState): boolean {
   return true;
 }
 
+/** Deterministic cross-sectional ranking: score descending, then symbol ascending. */
+function byScoreDesc(a: string, b: string): number {
+  const diff = stateOf(b).score - stateOf(a).score;
+  if (diff !== 0) return diff;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 function qtyForValue(state: BarsState, symbol: string, quote: bigint, price: bigint): bigint {
   const sym = state.symbols.get(symbol);
   if (sym === undefined) return 0n;
@@ -220,7 +228,10 @@ await runBars({
       if (!state.warmingUp) filledTrades++;
       if (meta !== undefined && meta.side === 'buy') {
         const s = stateOf(meta.symbol);
-        if (meta.kind === 'main') s.blocked = false;
+        if (meta.kind === 'main') {
+          s.blocked = false;
+          s.isMain = true;
+        }
       }
     }
 
@@ -256,7 +267,8 @@ await runBars({
     if (state.equity > peakEquity) peakEquity = state.equity;
     let breaker = false;
     const drawdownHit =
-      peakEquity > 0n && (peakEquity - state.equity) * 100n >= peakEquity * 5n;
+      peakEquity > 0n &&
+      (peakEquity - state.equity) * 10_000n >= peakEquity * BREAKER_DRAWDOWN_BPS;
     if (drawdownHit && state.seq >= pauseUntilSeq) {
       breaker = true;
       pauseUntilSeq = state.seq + BREAKER_PAUSE_BARS;
@@ -332,7 +344,7 @@ await runBars({
         if (held.has(symbol) || selling.has(symbol)) return false;
         return entryEligible(stateOf(symbol));
       })
-      .sort((a, b) => stateOf(b).score - stateOf(a).score)
+      .sort(byScoreDesc)
       .slice(0, Math.max(0, mainSlots));
 
     if (!paused && candidates.length > 0 && budgetLeft >= minNotional) {
@@ -384,7 +396,7 @@ await runBars({
       // Strongest eligible high-liquidity symbol, preferably a different one.
       const buyRanked = PACE_SYMBOLS.filter(
         (symbol) => entryEligible(stateOf(symbol)) && symbol !== sellSymbol,
-      ).sort((a, b) => stateOf(b).score - stateOf(a).score);
+      ).sort(byScoreDesc);
       const buySymbol = buyRanked.length > 0 ? buyRanked[0]! : null;
 
       if (sellSymbol !== null && orders.length < maxOrders) {
@@ -426,6 +438,8 @@ await runBars({
             max_slippage_bps: MAX_SLIPPAGE_BPS,
             client_id: id,
           } satisfies BuyInput);
+          budgetLeft -= amount;
+          cashLeft -= amount;
         }
       }
     }
